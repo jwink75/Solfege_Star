@@ -10,6 +10,8 @@ on:
 jobs:
   ping:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Ping Supabase Database Endpoint
         run: |
@@ -42,4 +44,24 @@ jobs:
             echo "Error: Supabase ping failed (curl exit code: ${CURL_EXIT:-0}, HTTP status: '${HTTP_STATUS:-none}')."
             echo "If status is empty or DNS failed, the project may be paused in the Supabase dashboard."
             exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Reset GitHub Actions 60-Day Inactivity Timer
+        run: |
+          LAST_COMMIT_TS=$(git log -1 --format=%ct)
+          NOW_TS=$(date +%s)
+          AGE_DAYS=$(( (NOW_TS - LAST_COMMIT_TS) / 86400 ))
+          echo "Last commit was $AGE_DAYS days ago."
+
+          if [ "$AGE_DAYS" -ge 45 ]; then
+            echo "Repository has been inactive for $AGE_DAYS days (>= 45). Creating keep-alive commit..."
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit --allow-empty -m "chore: keep GitHub Actions scheduled workflows active"
+            git push
+          else
+            echo "Repository is active (< 45 days since last commit). No keep-alive commit needed."
           fi
